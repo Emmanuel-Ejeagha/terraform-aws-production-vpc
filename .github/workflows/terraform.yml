@@ -1,0 +1,113 @@
+name: Terraform CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform Quality and Security Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # --------------------------------------------------
+      # Terraform
+      # --------------------------------------------------
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+
+      - name: Initialize root module
+        run: terraform init -backend=false -input=false
+
+      - name: Validate root module
+        run: terraform validate
+
+      - name: Run Terraform tests
+        run: terraform test
+
+      # --------------------------------------------------
+      # Example validation
+      # --------------------------------------------------
+
+      - name: Validate basic example
+        working-directory: examples/basic
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validate multi-AZ example
+        working-directory: examples/multi-az
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validate Flow Logs example
+        working-directory: examples/flow-logs
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validate cost-optimized example
+        working-directory: examples/cost-optimized
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      # --------------------------------------------------
+      # TFLint
+      # --------------------------------------------------
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.66.0
+
+      - name: Initialize TFLint plugins
+        run: tflint --init
+
+      - name: Lint root module
+        run: tflint
+
+      - name: Lint basic example
+        run: tflint --chdir=examples/basic
+
+      - name: Lint multi-AZ example
+        run: tflint --chdir=examples/multi-az
+
+      - name: Lint Flow Logs example
+        run: tflint --chdir=examples/flow-logs
+
+      - name: Lint cost-optimized example
+        run: tflint --chdir=examples/cost-optimized
+
+      # --------------------------------------------------
+      # Checkov
+      # --------------------------------------------------
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Checkov
+        run: python -m pip install checkov==3.4.17
+
+      - name: Run Checkov security scan
+        run: checkov --directory . --framework terraform

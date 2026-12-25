@@ -31,3 +31,12 @@ terraform.rc
 .vscode/
 .DS_Store
 Thumbs.db
+# Local Python virtual environments
+.venv/
+.venv-checkov/
+venv/
+
+# Checkov generated reports
+checkov-report.json
+checkov-report.xml
+console,checkov-report.json/

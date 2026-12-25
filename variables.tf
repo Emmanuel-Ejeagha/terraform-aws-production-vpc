@@ -4,7 +4,11 @@ variable "name" {
   type        = string
 
   validation {
-    condition     = length(trimspace(var.name)) >= 3 && length(var.name) <= 50
+    condition = (
+      length(trimspace(var.name)) >= 3 &&
+      length(trimspace(var.name)) <= 50 &&
+      var.name == trimspace(var.name)
+    )
     error_message = "The VPC name must contain between 3 and 50 characters."
   }
 }
@@ -20,7 +24,8 @@ variable "vpc_cidr" {
         tonumber(split("/", var.vpc_cidr)[1]) >= 16 &&
         tonumber(split("/", var.vpc_cidr)[1]) <= 28,
         false
-      )
+      ) &&
+      try(cidrsubnet(var.vpc_cidr, 0, 0) == var.vpc_cidr, false)
     )
     error_message = "The VPC CIDR must be a valid IPv4 CIDR with a prefix between /16 and /28."
   }
@@ -130,8 +135,6 @@ variable "isolated_subnet_cidrs" {
   }
 }
 
-
-
 variable "enable_nat_gateway" {
   description = "Whether to create NAT Gateway resources for private subnet internet access."
   type        = bool
@@ -142,12 +145,14 @@ variable "enable_nat_gateway" {
       !var.enable_nat_gateway ||
       (
         length(var.private_subnet_cidrs) > 0 &&
-        length(var.public_subnet_cidrs) > 0
+        length(var.public_subnet_cidrs) == length(var.availability_zones)
       )
     )
-    error_message = "NAT Gateways require at least one private subnet and at least one public subnet."
+
+    error_message = "NAT Gateways require private subnets and one public subnet per Availability Zone."
   }
 }
+
 
 
 variable "single_nat_gateway" {
@@ -209,13 +214,4 @@ variable "tags" {
   description = "A map of additional tags to apply to supported resources."
   type        = map(string)
   default     = {}
-}
-
-
-validation {
-  condition = (
-    !var.enable_nat_gateway ||
-    length(var.public_subnet_cidrs) == length(var.availability_zones)
-  )
-  error_message = "When NAT Gateways are enabled, provide one public subnet per Availability Zone."
 }
